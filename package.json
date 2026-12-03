@@ -1,4 +1,4 @@
-{
+package {
   "name": "AlePDV",
   "version": "1.0.0",
   "description": "PDV Alecrim Inteligente - Sistema de Ponto de Venda",
@@ -10,7 +10,8 @@
     "dev:electron": "wait-on tcp:5173 && cross-env NODE_ENV=development electron .",
     "build": "tsc -p tsconfig.electron.json && vite build",
     "package": "tsc -p tsconfig.electron.json && vite build && electron-builder",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/teste-maquina-estados.js && node scripts/teste-poller.js"
   },
   "dependencies": {
     "axios": "^1.7.0",
