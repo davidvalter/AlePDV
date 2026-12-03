@@ -2,7 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import { join } from 'path';
 import { initStore } from './config/store';
 import { registerIpcHandlers } from './ipc/handlers';
-import { startWebhookServer } from './fiscal/webhookServer';
+import { conciliarPendentes, pararTodos } from './fiscal/fiscalPoller';
 import { getLogFilePath, logger } from './utils/logger';
 
 let mainWindow: BrowserWindow | null = null;
@@ -28,7 +28,7 @@ function createWindow() {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   logger.info('app.started', {
     version: app.getVersion(),
     platform: process.platform,
@@ -36,12 +36,23 @@ app.whenReady().then(() => {
   });
   initStore();
   registerIpcHandlers();
-  startWebhookServer(3010);
   createWindow();
+
+  // Retoma as emissoes que ficaram sem resultado (app fechado no meio, ou
+  // janela de consulta esgotada). Nao bloqueia a abertura da janela.
+  const retomadas = await conciliarPendentes();
+  if (retomadas > 0) {
+    logger.info('app.conciliacao.concluida', { retomadas });
+  }
 }).catch((error) => {
   logger.error('app.startup.failed', error);
 });
 
+app.on('before-quit', () => {
+  pararTodos();
+});
+
 app.on('window-all-closed', () => {
+  pararTodos();
   if (process.platform !== 'darwin') app.quit();
 });
