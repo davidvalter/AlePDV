@@ -6,10 +6,12 @@ import { testConnection } from '../db/connection';
 import { usuarioRepo } from '../db/repositories/usuarioRepo';
 import { cardapioRepo } from '../db/repositories/cardapioRepo';
 import { pedidoRepo } from '../db/repositories/pedidoRepo';
-import { pagamentoRepo } from '../db/repositories/pagamentoRepo';
 import { empresaRepo } from '../db/repositories/empresaRepo';
 import { caixaRepo } from '../db/repositories/caixaRepo';
 import { fiscalService } from '../fiscal/fiscalService';
+import { reconsultar } from '../fiscal/fiscalPoller';
+import { fiscalRepo } from '../db/repositories/fiscalRepo';
+import { alenfeClient } from '../fiscal/alenfeClient';
 import { printer } from '../printer/thermal';
 import { getCachedImage, cacheImageInBackground } from '../utils/imageCache';
 
@@ -143,12 +145,13 @@ export function registerIpcHandlers() {
                 throw new Error(`Pedido #${pedidoId} não encontrado para finalização.`);
             }
 
-            await pedidoRepo.fechar(pedidoId, null);
-            await pagamentoRepo.registrar({
+            // Fechar o pedido e registrar o pagamento na mesma transação:
+            // antes, uma falha no pagamento deixava o pedido fechado sem pagamento.
+            await pedidoRepo.fecharComPagamento(
                 pedidoId,
                 formaPagamento,
-                valor: Number(pedido.ValorTotal),
-            });
+                Number(pedido.ValorTotal)
+            );
             logger.info('order.payment.completed', {
                 pedidoId,
                 formaPagamento,
@@ -191,6 +194,40 @@ export function registerIpcHandlers() {
 
     ipcMain.handle('fiscal:emit', async (_, pedidoId: number, documento?: string) => {
         return fiscalService.emitir(pedidoId, documento);
+    });
+
+    // Reconsulta manual: o botão "Consultar situação".
+    ipcMain.handle('fiscal:reconsultar', async (_, pedidoId: number) => {
+        logger.info('fiscal.reconsulta.started', { pedidoId });
+        try {
+            const resultado = await reconsultar(pedidoId);
+            logger.info('fiscal.reconsulta.completed', { pedidoId, estado: resultado.estado });
+            return { success: true, ...resultado };
+        } catch (error: any) {
+            logger.error('fiscal.reconsulta.failed', error, { pedidoId });
+            return { success: false, error: error?.message ?? 'Não foi possível consultar a situação da nota.' };
+        }
+    });
+
+    // Cancelamento de NFC-e autorizada (justificativa de 15 a 255 caracteres).
+    ipcMain.handle('fiscal:cancelar', async (_, pedidoId: number, justificativa: string) => {
+        logger.info('fiscal.cancelamento.started', { pedidoId });
+        try {
+            const registro = await fiscalRepo.getByPedido(pedidoId);
+            if (!registro?.NfceId) {
+                throw new Error('Este pedido não tem nota emitida no ALENFE.');
+            }
+            const resposta = await alenfeClient.cancelar(registro.NfceId, justificativa);
+            await fiscalRepo.atualizarStatus(pedidoId, {
+                status: 'CANCELADA',
+                motivoRejeicao: justificativa,
+            });
+            logger.info('fiscal.cancelamento.completed', { pedidoId, nfceId: registro.NfceId });
+            return { success: true, resposta };
+        } catch (error: any) {
+            logger.error('fiscal.cancelamento.failed', error, { pedidoId });
+            return { success: false, error: error?.message ?? 'Não foi possível cancelar a nota.' };
+        }
     });
 
     // ── Impressão ──
