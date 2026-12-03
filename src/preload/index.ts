@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('pdv', {
-    // Configuração
+    // Configuracao
     checkConfig: () => ipcRenderer.invoke('config:check'),
     saveConfig: (config: any) => ipcRenderer.invoke('config:save', config),
     testConnection: () => ipcRenderer.invoke('config:testConnection'),
@@ -29,13 +29,21 @@ contextBridge.exposeInMainWorld('pdv', {
     getFiscalEnvironment: () => ipcRenderer.invoke('fiscal:getEnvironment'),
     emitDocument: (pedidoId: number, documento?: string) =>
         ipcRenderer.invoke('fiscal:emit', pedidoId, documento),
-    onFiscalCallback: (callback: (data: any) => void) => {
+    reconsultarNota: (pedidoId: number) => ipcRenderer.invoke('fiscal:reconsultar', pedidoId),
+    cancelarNota: (pedidoId: number, justificativa: string) =>
+        ipcRenderer.invoke('fiscal:cancelar', pedidoId, justificativa),
+
+    /**
+     * Resultado da consulta ativa do ALENFE.
+     * Substitui o antigo `onFiscalCallback`, que dependia de webhook.
+     */
+    onFiscalStatus: (callback: (data: any) => void) => {
         const listener = (_e: Electron.IpcRendererEvent, data: any) => callback(data);
-        ipcRenderer.on('fiscal:callback', listener);
-        return () => ipcRenderer.removeListener('fiscal:callback', listener);
+        ipcRenderer.on('fiscal:status', listener);
+        return () => ipcRenderer.removeListener('fiscal:status', listener);
     },
 
-    // Impressão
+    // Impressao
     printCupom: (pedidoId: number) => ipcRenderer.invoke('printer:cupom', pedidoId),
 
     // Caixa
