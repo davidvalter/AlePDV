@@ -9,7 +9,7 @@ const FORMAS_PAGAMENTO = [
 ];
 
 export function Cart() {
-    const { cart, total, removeFromCart, finalizar, fiscalStatus, paymentRecorded, finalizeError, currentPedidoId, clear } = useOrderStore();
+    const { cart, total, removeFromCart, finalizar, reconsultar, fiscalStatus, paymentRecorded, finalizeError, currentPedidoId, clear } = useOrderStore();
     const [showPayment, setShowPayment] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -17,6 +17,7 @@ export function Cart() {
     const [ambienteErro, setAmbienteErro] = useState<string | null>(null);
     const [cpfPadraoConfigurado, setCpfPadraoConfigurado] = useState(false);
     const [documentoCliente, setDocumentoCliente] = useState('');
+    const [consultando, setConsultando] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -84,6 +85,30 @@ export function Cart() {
         }
     };
 
+    const handleReconsultar = async () => {
+        setConsultando(true);
+        setFeedback(null);
+        try {
+            const result = await reconsultar();
+            if (!result.success) {
+                setFeedback({ type: 'error', message: result.error || 'Não foi possível consultar a nota.' });
+            }
+        } finally {
+            setConsultando(false);
+        }
+    };
+
+    /**
+     * Libera o caixa mesmo sem cupom na mão. O pedido já foi gravado e o
+     * acompanhamento continua em background — aqui só liberamos a tela.
+     */
+    const concluirSemCupom = () => {
+        setFeedback(null);
+        window.setTimeout(() => {
+            clear();
+        }, 0);
+    };
+
     const pagamentoBloqueado = processing
         || ambienteErro !== null
         || ambiente === null
@@ -95,7 +120,7 @@ export function Cart() {
         <div className="w-96 bg-rustic-900 text-cream-50 p-6 flex flex-col">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold">Carrinho</h2>
-                {cart.length > 0 && !paymentRecorded && !processing && (
+                {cart.length > 0 && (!paymentRecorded || fiscalStatus === 'indeterminate' || fiscalStatus === 'rejected') && !processing && (
                     <button onClick={clear} className="text-wood-400 hover:text-red-400 text-sm">
                         Limpar
                     </button>
@@ -162,21 +187,68 @@ export function Cart() {
                             {fiscalStatus === 'processing' ? 'Finalizando pedido e enviando NFC-e...' : 'Processando...'}
                         </span>
                     </div>
-                ) : paymentRecorded && fiscalStatus === 'sent' ? (
-                    <div className="w-full py-4 rounded-xl bg-emerald-900/40 text-emerald-200 text-center text-sm border border-emerald-700">
-                        Pagamento registrado. Aguardando retorno fiscal do ALENFE.
+                ) : paymentRecorded && fiscalStatus === 'polling' ? (
+                    <div className="space-y-2">
+                        <div className="w-full py-4 rounded-xl bg-emerald-900/40 text-emerald-200 text-center text-sm border border-emerald-700">
+                            Pagamento registrado. Aguardando retorno do ALENFE...
+                        </div>
+                        <button
+                            onClick={handleReconsultar}
+                            disabled={consultando}
+                            className="w-full py-2 rounded-xl text-wood-300 text-xs hover:text-cream-50 disabled:opacity-40"
+                        >
+                            {consultando ? 'Consultando...' : 'Consultar situação'}
+                        </button>
+                    </div>
+                ) : paymentRecorded && fiscalStatus === 'indeterminate' ? (
+                    <div className="space-y-2">
+                        <div className="w-full py-3 rounded-xl bg-amber-900/40 text-amber-200 text-center text-sm border border-amber-700">
+                            A SEFAZ ainda não respondeu. A venda está registrada e a nota pode ser consultada.
+                        </div>
+                        <button
+                            onClick={handleReconsultar}
+                            disabled={consultando}
+                            className="w-full py-3 rounded-xl bg-amber-700 hover:bg-amber-600 text-white font-bold disabled:opacity-40"
+                        >
+                            {consultando ? 'Consultando...' : 'CONSULTAR SITUAÇÃO'}
+                        </button>
+                        <button
+                            onClick={concluirSemCupom}
+                            className="w-full py-2 rounded-xl text-wood-400 text-xs hover:text-cream-50"
+                        >
+                            Prosseguir sem o cupom agora
+                        </button>
                     </div>
                 ) : paymentRecorded && fiscalStatus === 'authorized' ? (
                     <div className="w-full py-4 rounded-xl bg-emerald-900/40 text-emerald-200 text-center text-sm border border-emerald-700">
                         NFC-e autorizada. Cupom disponível na tela para impressão.
                     </div>
+                ) : paymentRecorded && fiscalStatus === 'contingency' ? (
+                    <div className="w-full py-4 rounded-xl bg-amber-900/40 text-amber-200 text-center text-sm border border-amber-700">
+                        NFC-e emitida em contingência. Regularize a nota junto à SEFAZ.
+                    </div>
                 ) : paymentRecorded && fiscalStatus === 'rejected' ? (
-                    <button
-                        onClick={() => handleFinalizar('')}
-                        className="w-full py-4 rounded-xl bg-red-700 hover:bg-red-600 text-white font-bold"
-                    >
-                        TENTAR EMITIR NFC-e NOVAMENTE
-                    </button>
+                    <div className="space-y-2">
+                        <button
+                            onClick={() => handleFinalizar('')}
+                            className="w-full py-4 rounded-xl bg-red-700 hover:bg-red-600 text-white font-bold"
+                        >
+                            TENTAR EMITIR NFC-e NOVAMENTE
+                        </button>
+                        <button
+                            onClick={handleReconsultar}
+                            disabled={consultando}
+                            className="w-full py-2 rounded-xl text-wood-300 text-xs hover:text-cream-50 disabled:opacity-40"
+                        >
+                            {consultando ? 'Consultando...' : 'Consultar situação'}
+                        </button>
+                        <button
+                            onClick={concluirSemCupom}
+                            className="w-full py-2 rounded-xl text-wood-400 text-xs hover:text-cream-50"
+                        >
+                            Prosseguir para o próximo pedido
+                        </button>
+                    </div>
                 ) : showPayment ? (
                     <div>
                         <p className="mb-2 text-xs text-wood-300">
