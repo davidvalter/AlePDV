@@ -123,7 +123,7 @@ export function Setup({ onBack, isReconfig = false }: { onBack: () => void; isRe
             <div className="flex items-center gap-2 mb-4">
               <div className="w-1 h-5 bg-emerald-500 rounded-full" />
               <h2 className="text-sm font-bold text-charcoal-800 uppercase tracking-wide">
-                Configurações do ALESYS
+                Configurações herdadas do Alesys
               </h2>
             </div>
 
@@ -138,8 +138,8 @@ export function Setup({ onBack, isReconfig = false }: { onBack: () => void; isRe
                 className="w-full px-4 py-3 rounded-xl border border-snow-200 bg-snow-50 text-charcoal-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all text-sm"
                 placeholder="https://alesys.alecriminteligente.com.br"
               />
-              <p className="text-snow-300 text-xs mt-1.5">
-                Usada para carregar as miniaturas do cardápio.
+              <p className="text-charcoal-400 text-xs mt-1.5">
+                As miniaturas são servidas pelo ALESYS em <code className="text-emerald-600">/uploads/produtos/miniaturas/</code> e <code className="text-emerald-600">/uploads/pratos/miniaturas/</code>.
               </p>
             </div>
           </div>
@@ -158,32 +158,42 @@ export function Setup({ onBack, isReconfig = false }: { onBack: () => void; isRe
 
             <div>
               <label className="block text-charcoal-700 text-xs font-semibold mb-1.5">
-                Chave secreta (HMAC)
+                Chave Secreta (HMAC)
               </label>
               <input
                 type="password"
                 value={config.chaveSecreta}
                 onChange={(e) => setConfig({ ...config, chaveSecreta: e.target.value })}
                 className="w-full px-4 py-3 rounded-xl border border-snow-200 bg-snow-50 text-charcoal-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all text-sm"
-                placeholder="Chave secreta da empresa"
+                placeholder="CHAVE_SECRETA do segredos.php"
               />
+              <p className="text-charcoal-400 text-xs mt-1.5">
+                Mesma chave usada no arquivo <code className="text-emerald-600">segredos.php</code> do ALESYS
+              </p>
             </div>
           </div>
 
-          {/* Status do teste */}
-          {tested !== null && (
-            <div className={`mb-4 px-4 py-3 rounded-xl text-sm font-semibold ${tested
-              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              : 'bg-red-50 text-red-700 border border-red-200'}`}>
-              {tested ? 'Conexão realizada com sucesso.' : 'Não foi possível conectar. Confira host, porta e credenciais.'}
+          {/* Status de teste */}
+          {tested === true && (
+            <div className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <p className="text-emerald-700 text-sm font-semibold flex items-center gap-2">
+                <span>✓</span> Conexão bem-sucedida!
+              </p>
+            </div>
+          )}
+          {tested === false && (
+            <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200">
+              <p className="text-red-600 text-sm font-semibold flex items-center gap-2">
+                <span>✕</span> Falha na conexão. Verifique os dados.
+              </p>
             </div>
           )}
 
-          {/* Ações */}
+          {/* Botões */}
           <div className="flex gap-3">
             <button
               onClick={onBack}
-              className="px-5 py-3 rounded-xl border border-snow-300 text-charcoal-700 font-semibold text-sm hover:bg-snow-100 transition-all"
+              className="px-5 py-3 rounded-xl border border-snow-300 text-charcoal-600 font-semibold text-sm hover:bg-snow-100 transition-all"
             >
               ← Voltar
             </button>
@@ -195,12 +205,18 @@ export function Setup({ onBack, isReconfig = false }: { onBack: () => void; isRe
             </button>
             <button
               onClick={handleSave}
-              className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-600/20"
+              disabled={saved}
+              className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-lg shadow-emerald-600/20"
             >
-              Salvar e Iniciar
+              {saved ? 'Salvo! ✓' : 'Salvar e Iniciar'}
             </button>
           </div>
         </div>
+
+        {/* Footer */}
+        <p className="text-center mt-6 text-emerald-500/60 text-xs">
+          GOUVTEC INFORMÁTICA
+        </p>
       </div>
     </div>
   );
