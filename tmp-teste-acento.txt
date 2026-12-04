@@ -1,0 +1,1 @@
+teste: acento direto: ação | escape: çãõéá
