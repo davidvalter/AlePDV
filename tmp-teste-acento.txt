@@ -1,1 +1,1 @@
-teste: acento direto: ação | escape: çãõéá
+Este arquivo foi criado por engano durante um teste de acentuacao e deve ser removido.
