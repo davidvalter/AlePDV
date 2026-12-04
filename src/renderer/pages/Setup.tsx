@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export function Setup({ onBack }: { onBack: () => void }) {
+export function Setup({ onBack, isReconfig = false }: { onBack: () => void; isReconfig?: boolean }) {
   const [config, setConfig] = useState({
     dbHost: '',
     dbPort: 3306,
@@ -33,7 +33,9 @@ export function Setup({ onBack }: { onBack: () => void }) {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-500 rounded-2xl mb-4 shadow-lg shadow-emerald-500/30">
             <span className="text-2xl">⚙️</span>
           </div>
-          <h1 className="text-2xl font-bold text-emerald-50 mb-1">Configuração Inicial</h1>
+          <h1 className="text-2xl font-bold text-emerald-50 mb-1">
+            {isReconfig ? 'Reconfigurar o sistema' : 'Configuração Inicial'}
+          </h1>
           <p className="text-emerald-400 text-sm">Conecte o PDV ao banco de dados</p>
         </div>
 

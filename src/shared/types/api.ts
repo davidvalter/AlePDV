@@ -4,17 +4,44 @@ export interface ApiResult<T = undefined> {
     error?: string;
 }
 
+/** Estado local da emissao fiscal (espelha o que a tela usa). */
+export type FiscalStatusLocal =
+    | 'idle'
+    | 'processing'
+    | 'polling'
+    | 'authorized'
+    | 'contingency'
+    | 'rejected'
+    | 'indeterminate';
+
+export interface ResultadoEmissao {
+    success: boolean;
+    alenfeId?: number;
+    /** true quando nao houve envio novo: o acompanhamento foi retomado. */
+    retomado?: boolean;
+    estado?: 'polling' | 'authorized' | 'contingency';
+    error?: string;
+}
+
+export interface EventoFiscal {
+    pedidoId: number;
+    estado: FiscalStatusLocal;
+    statusAlenfe: string | null;
+    motivo?: string | null;
+    cupom?: any | null;
+}
+
 export interface PdvApi {
-    // Configuração
+    // Configuracao
     checkConfig: () => Promise<boolean>;
     saveConfig: (config: any) => Promise<boolean>;
     testConnection: () => Promise<boolean>;
     openLogFile: () => Promise<{ success: boolean; path: string; error?: string }>;
 
-    // Autenticação
+    // Autenticacao
     login: (username: string, senha: string) => Promise<{ success: boolean; user?: any; error?: string }>;
 
-    // Cardápio
+    // Cardapio
     getProducts: () => Promise<ApiResult<any[]>>;
     getCategories: () => Promise<ApiResult<string[]>>;
 
@@ -28,14 +55,12 @@ export interface PdvApi {
 
     // Fiscal
     getFiscalEnvironment: () => Promise<{ success: boolean; ambiente?: string | null; cpfPadraoConfigurado?: boolean; error?: string }>;
-    emitDocument: (pedidoId: number, documento?: string) => Promise<{
-        success: boolean;
-        alenfeId?: number;
-        error?: string;
-    }>;
-    onFiscalCallback: (callback: (data: any) => void) => () => void;
+    emitDocument: (pedidoId: number, documento?: string) => Promise<ResultadoEmissao>;
+    reconsultarNota: (pedidoId: number) => Promise<EventoFiscal & { success: boolean; error?: string }>;
+    cancelarNota: (pedidoId: number, justificativa: string) => Promise<{ success: boolean; error?: string }>;
+    onFiscalStatus: (callback: (data: EventoFiscal) => void) => () => void;
 
-    // Impressão
+    // Impressao
     printCupom: (pedidoId: number) => Promise<{ success: boolean; error?: string }>;
 
     // Caixa

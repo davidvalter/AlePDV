@@ -117,6 +117,55 @@ export const pedidoRepo = {
     );
   },
 
+  /**
+   * Persiste o CPF/CNPJ do consumidor em `Pedidos.Cliente`.
+   * E o campo que o PDV web do ALESYS usa e o unico lugar onde o documento
+   * sobrevive a um retry de emissao ou a um reinicio do app.
+   */
+  async salvarDocumentoCliente(pedidoId: number, documento: string): Promise<void> {
+    const limpo = String(documento ?? '').replace(/\D/g, '');
+    if (!limpo) return;
+    await getPool().execute(`UPDATE Pedidos SET Cliente = ? WHERE Id = ?`, [limpo, pedidoId]);
+  },
+
+  /**
+   * Fecha o pedido e registra o pagamento numa transacao unica.
+   * Antes eram duas chamadas: se o insert em Pagamentos falhasse, o pedido
+   * ficava `fechado` sem pagamento e sem volta.
+   */
+  async fecharComPagamento(
+    pedidoId: number,
+    formaPagamento: string,
+    valor: number,
+    formaPagamentoId: number | null = null
+  ): Promise<number> {
+    const conn = await getConnection();
+    try {
+      await conn.beginTransaction();
+
+      const [pagamento] = await conn.execute(
+        `INSERT INTO Pagamentos (PedidoId, FormaPagamento, Valor, Troco, Status, DataHora)
+         VALUES (?, ?, ?, 0, 'confirmado', NOW())`,
+        [pedidoId, formaPagamento, valor]
+      );
+
+      await conn.execute(
+        `UPDATE Pedidos
+         SET Status = 'fechado', DataFechamento = NOW(), FormaPagamentoId = ?
+         WHERE Id = ? AND Status = 'aberto'`,
+        [formaPagamentoId, pedidoId]
+      );
+
+      await conn.commit();
+      return (pagamento as any).insertId;
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+  },
+
   async getAbertos(): Promise<any[]> {
     const [rows] = await getPool().execute(
       `SELECT p.*, u.NomeCompleto as ResponsavelNome
