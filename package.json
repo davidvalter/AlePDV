@@ -1,4 +1,4 @@
-package {
+{
   "name": "AlePDV",
   "version": "1.0.0",
   "description": "PDV Alecrim Inteligente - Sistema de Ponto de Venda",
