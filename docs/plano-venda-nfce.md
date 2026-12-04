@@ -4,6 +4,12 @@ Levantamento de 02/12/2026. Fontes lidas: `davidvalter/AlePDV` (HEAD `704f4b1`) 
 
 > Escopo: **venda e emissão de NFC-e**. A especificação da integração fiscal está em `docs/integracao-nfce.md`.
 
+> **Situação em 04/12/2026:** as Etapas 1 e 2 foram implementadas e mergeadas na `main`
+> (PR #2, `33aa366`). O retrato atual do projeto, o que fazer em seguida e as
+> armadilhas de build estão em `docs/estado.md`. As divergências descritas nas
+> seções 3.x são o **diagnóstico original**, feito antes da correção — servem
+> como justificativa, não como descrição do código de hoje.
+
 ---
 
 ## 1. Quem é quem
@@ -151,7 +157,7 @@ O campo tem FK para `FinanceiroFormasPagamento` e é preenchido pelo `save_lanca
 
 ## 6. Plano proposto — ordem por valor para venda e emissão
 
-### Etapa 1 — o PDV passa a falar a língua do banco (1 PR, sem UI)
+### Etapa 1 — o PDV passa a falar a língua do banco (1 PR, sem UI) — ENTREGUE (PR #2, `33aa366`)
 
 1. `criarRegistro` → `INSERT ... ON DUPLICATE KEY UPDATE` como o ALESYS
 2. `NfceId` na coluna `NfceId`; `Protocolo` só para o protocolo da SEFAZ
@@ -159,7 +165,7 @@ O campo tem FK para `FinanceiroFormasPagamento` e é preenchido pelo `save_lanca
 4. CFOP: bloquear como o ALESYS, em vez de assumir `5102`
 5. Gravar `Pedidos.Cliente` no `createOrder` e reler dele na emissão
 
-### Etapa 2 — emissão por consulta ativa (1 PR)
+### Etapa 2 — emissão por consulta ativa (1 PR) — ENTREGUE (PR #2, `33aa366`)
 
 6. `fiscalPoller` com máquina de estados e backoff (`docs/integracao-nfce.md` §3)
 7. `PROCESSADO` e `AUTORIZADA` ambos como autorizada
@@ -201,10 +207,15 @@ O campo tem FK para `FinanceiroFormasPagamento` e é preenchido pelo `save_lanca
 ## 8. Validação no sandbox
 
 ```bash
-cd work/alepdv/AlePDV
-./node_modules/.bin/tsc --noEmit                            # renderer: hoje exit 2
-./node_modules/.bin/tsc -p tsconfig.electron.json --noEmit   # main: exit 0
-./node_modules/.bin/vite build                               # ~10s
+cd AlePDV
+npm install
+npm test        # 45/45 máquina de estados + 22/22 poller
+npm run typecheck
+npm run build
 ```
+
+Situação em 04/12/2026, na `main` @ `e9d51ff`: `tsc` do main e do renderer com exit 0 (o renderer falhava com 2 erros antes do PR #2), as duas suítes verdes e `vite build` ok.
+
+As suítes rodam **sem SEFAZ, sem MySQL e sem display**: compilam o código real em `tmp/` e substituem apenas `electron`, `axios` e os repositórios por stubs.
 
 Não sobe o app completo aqui (precisa de display + MySQL do ALESYS); runtime valida na máquina do David.
