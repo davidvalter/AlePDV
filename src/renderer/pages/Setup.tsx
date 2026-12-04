@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export function Setup({ onBack }: { onBack: () => void }) {
+export function Setup({ onBack, isReconfig = false }: { onBack: () => void; isReconfig?: boolean }) {
   const [config, setConfig] = useState({
     dbHost: '',
     dbPort: 3306,
@@ -33,7 +33,9 @@ export function Setup({ onBack }: { onBack: () => void }) {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-emerald-500 rounded-2xl mb-4 shadow-lg shadow-emerald-500/30">
             <span className="text-2xl">⚙️</span>
           </div>
-          <h1 className="text-2xl font-bold text-emerald-50 mb-1">Configuração Inicial</h1>
+          <h1 className="text-2xl font-bold text-emerald-50 mb-1">
+            {isReconfig ? 'Reconfigurar o sistema' : 'Configuração Inicial'}
+          </h1>
           <p className="text-emerald-400 text-sm">Conecte o PDV ao banco de dados</p>
         </div>
 
@@ -191,30 +193,24 @@ export function Setup({ onBack }: { onBack: () => void }) {
           <div className="flex gap-3">
             <button
               onClick={onBack}
-              className="px-5 py-3 rounded-xl border border-snow-300 text-charcoal-600 font-semibold text-sm hover:bg-snow-100 transition-all"
+              className="px-5 py-3 rounded-xl border border-snow-200 text-charcoal-700 text-sm font-semibold hover:bg-snow-100 transition-all"
             >
-              ← Voltar
+              Voltar
             </button>
             <button
               onClick={handleTest}
-              className="flex-1 py-3 rounded-xl border border-emerald-500 text-emerald-700 font-semibold text-sm hover:bg-emerald-50 transition-all"
+              className="flex-1 py-3 rounded-xl border border-emerald-500 text-emerald-700 text-sm font-semibold hover:bg-emerald-50 transition-all"
             >
-              Testar Conexão
+              Testar conexão
             </button>
             <button
               onClick={handleSave}
-              disabled={saved}
-              className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-lg shadow-emerald-600/20"
+              className="flex-1 py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-500 transition-all shadow-lg shadow-emerald-600/20"
             >
-              {saved ? 'Salvo! ✓' : 'Salvar e Iniciar'}
+              {saved ? '✓ Salvo' : 'Salvar'}
             </button>
           </div>
         </div>
-
-        {/* Footer */}
-        <p className="text-center mt-6 text-emerald-500/60 text-xs">
-          GOUVTEC INFORMÁTICA
-        </p>
       </div>
     </div>
   );
